@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"/>
+<title>Architecture Diagram — Image Inpainting GenAI</title>
+<style>
+body{background:#0c0e14;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:'Segoe UI',system-ui,sans-serif;color:#dde1f0;padding:32px}
+h2{font-size:16px;font-weight:600;margin-bottom:4px;letter-spacing:.02em}
+p{font-size:12px;color:#7c849e;margin-bottom:28px;font-family:monospace}
+svg{max-width:900px;width:100%}
+</style>
+</head>
+<body>
+<h2>Image Inpainting — GenAI System Architecture</h2>
+<p>FastAPI Backend · PyTorch Models · HTML/JS Frontend · CIFAR-10 Training</p>
+<svg viewBox="0 0 860 520" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+    <path d="M0,0 L0,6 L8,3 z" fill="#455070"/>
+  </marker>
+  <marker id="arr-blue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+    <path d="M0,0 L0,6 L8,3 z" fill="#4f8ef7"/>
+  </marker>
+  <marker id="arr-green" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+    <path d="M0,0 L0,6 L8,3 z" fill="#34d399"/>
+  </marker>
+  <filter id="glow">
+    <feGaussianBlur stdDeviation="3" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+
+<!-- Background panels -->
+<rect width="860" height="520" fill="#0c0e14" rx="12"/>
+
+<!-- Training zone -->
+<rect x="16" y="16" width="250" height="210" rx="10" fill="#13161f" stroke="#1e2536" stroke-width="1.5"/>
+<text x="32" y="40" font-size="10" fill="#455070" font-family="monospace" letter-spacing="1">TRAINING (COLAB)</text>
+
+<!-- CIFAR-10 -->
+<rect x="32" y="50" width="100" height="44" rx="7" fill="#1a1e2b" stroke="#222739" stroke-width="1"/>
+<text x="82" y="68" font-size="11" fill="#fbbf24" text-anchor="middle" font-weight="600">CIFAR-10</text>
+<text x="82" y="83" font-size="9.5" fill="#7c849e" text-anchor="middle">50k images · 64×64</text>
+
+<!-- Masking -->
+<rect x="150" y="50" width="100" height="44" rx="7" fill="#1a1e2b" stroke="#222739" stroke-width="1"/>
+<text x="200" y="68" font-size="11" fill="#f87171" text-anchor="middle" font-weight="600">Masking</text>
+<text x="200" y="83" font-size="9.5" fill="#7c849e" text-anchor="middle">Central 20×20</text>
+<!-- arrow -->
+<line x1="132" y1="72" x2="148" y2="72" stroke="#455070" stroke-width="1.2" marker-end="url(#arr)"/>
+
+<!-- 3 models -->
+<!-- VAE -->
+<rect x="32" y="114" width="72" height="96" rx="7" fill="#1a1e2b" stroke="rgba(79,142,247,.35)" stroke-width="1.2"/>
+<text x="68" y="132" font-size="10.5" fill="#4f8ef7" text-anchor="middle" font-weight="700">VAE</text>
+<text x="68" y="147" font-size="9" fill="#7c849e" text-anchor="middle">Encoder</text>
+<text x="68" y="159" font-size="9" fill="#7c849e" text-anchor="middle">z~N(μ,σ)</text>
+<text x="68" y="171" font-size="9" fill="#7c849e" text-anchor="middle">Decoder</text>
+<text x="68" y="185" font-size="9" fill="#455070" text-anchor="middle">ResNet+GN</text>
+<text x="68" y="200" font-size="8" fill="#4f8ef7" text-anchor="middle">MSE+KL loss</text>
+
+<!-- Diffusion -->
+<rect x="114" y="114" width="72" height="96" rx="7" fill="#1a1e2b" stroke="rgba(139,92,246,.35)" stroke-width="1.2"/>
+<text x="150" y="132" font-size="10.5" fill="#8b5cf6" text-anchor="middle" font-weight="700">DDPM</text>
+<text x="150" y="147" font-size="9" fill="#7c849e" text-anchor="middle">UNet</text>
+<text x="150" y="159" font-size="9" fill="#7c849e" text-anchor="middle">T=1000</text>
+<text x="150" y="171" font-size="9" fill="#7c849e" text-anchor="middle">β schedule</text>
+<text x="150" y="185" font-size="9" fill="#455070" text-anchor="middle">Sinusoidal PE</text>
+<text x="150" y="200" font-size="8" fill="#8b5cf6" text-anchor="middle">Noise pred loss</text>
+
+<!-- Flow -->
+<rect x="196" y="114" width="54" height="96" rx="7" fill="#1a1e2b" stroke="rgba(52,211,153,.35)" stroke-width="1.2"/>
+<text x="223" y="132" font-size="10" fill="#34d399" text-anchor="middle" font-weight="700">Flow</text>
+<text x="223" y="145" font-size="9" fill="#7c849e" text-anchor="middle">Match</text>
+<text x="223" y="158" font-size="9" fill="#7c849e" text-anchor="middle">UNet</text>
+<text x="223" y="171" font-size="9" fill="#7c849e" text-anchor="middle">ODE</text>
+<text x="223" y="185" font-size="9" fill="#455070" text-anchor="middle">Euler</text>
+<text x="223" y="200" font-size="8" fill="#34d399" text-anchor="middle">Flow loss</text>
+
+<!-- arrows CIFAR → models -->
+<line x1="82" y1="94" x2="68" y2="113" stroke="#455070" stroke-width="1" marker-end="url(#arr)"/>
+<line x1="130" y1="94" x2="150" y2="113" stroke="#455070" stroke-width="1" marker-end="url(#arr)"/>
+<line x1="200" y1="94" x2="220" y2="113" stroke="#455070" stroke-width="1" marker-end="url(#arr)"/>
+
+<!-- Weights label -->
+<text x="141" y="226" font-size="9" fill="#455070" text-anchor="middle" font-style="italic">→ vae_final.pth · diffusion_final.pth · flow_final.pth</text>
+
+<!-- ── FastAPI Backend ── -->
+<rect x="285" y="16" width="300" height="340" rx="10" fill="#13161f" stroke="#1e2536" stroke-width="1.5"/>
+<text x="301" y="40" font-size="10" fill="#455070" font-family="monospace" letter-spacing="1">FASTAPI BACKEND (localhost:8000)</text>
+
+<!-- Routes box -->
+<rect x="301" y="50" width="268" height="100" rx="7" fill="#1a1e2b" stroke="#222739" stroke-width="1"/>
+<text x="435" y="68" font-size="11" fill="#4f8ef7" text-anchor="middle" font-weight="600">API Routes</text>
+<text x="317" y="86" font-size="9.5" fill="#34d399">POST</text>
+<text x="345" y="86" font-size="9.5" fill="#7c849e">/inpaint</text>
+<text x="317" y="100" font-size="9.5" fill="#34d399">POST</text>
+<text x="345" y="100" font-size="9.5" fill="#7c849e">/inpaint/upload</text>
+<text x="317" y="114" font-size="9.5" fill="#8b5cf6">POST</text>
+<text x="345" y="114" font-size="9.5" fill="#7c849e">/benchmark</text>
+<text x="317" y="128" font-size="9.5" fill="#fbbf24">GET</text>
+<text x="345" y="128" font-size="9.5" fill="#7c849e">/health  · /models  · /docs</text>
+
+<!-- Model Manager -->
+<rect x="301" y="164" width="268" height="80" rx="7" fill="#1a1e2b" stroke="#222739" stroke-width="1"/>
+<text x="435" y="182" font-size="11" fill="#fbbf24" text-anchor="middle" font-weight="600">ModelManager</text>
+<text x="317" y="200" font-size="9.5" fill="#7c849e">• Load weights on startup</text>
+<text x="317" y="213" font-size="9.5" fill="#7c849e">• Fallback mock nếu chưa train</text>
+<text x="317" y="226" font-size="9.5" fill="#7c849e">• DDPM reverse · ODE Euler · VAE decode</text>
+<text x="317" y="239" font-size="9.5" fill="#7c849e">• CUDA / CPU auto-detect</text>
+
+<!-- Metrics -->
+<rect x="301" y="258" width="268" height="78" rx="7" fill="#1a1e2b" stroke="#222739" stroke-width="1"/>
+<text x="435" y="276" font-size="11" fill="#f87171" text-anchor="middle" font-weight="600">Metrics</text>
+<text x="317" y="294" font-size="9.5" fill="#7c849e">• MSE  (masked region only)</text>
+<text x="317" y="307" font-size="9.5" fill="#7c849e">• PSNR = 10 · log₁₀(4/MSE)</text>
+<text x="317" y="320" font-size="9.5" fill="#7c849e">• Perceptual (Sobel gradient L1)</text>
+<text x="317" y="333" font-size="9.5" fill="#7c849e">• Inference time (ms)</text>
+
+<!-- arrows routes → manager → metrics -->
+<line x1="435" y1="150" x2="435" y2="163" stroke="#455070" stroke-width="1.2" marker-end="url(#arr)"/>
+<line x1="435" y1="244" x2="435" y2="257" stroke="#455070" stroke-width="1.2" marker-end="url(#arr)"/>
+
+<!-- ── Frontend ── -->
+<rect x="604" y="16" width="240" height="190" rx="10" fill="#13161f" stroke="#1e2536" stroke-width="1.5"/>
+<text x="620" y="40" font-size="10" fill="#455070" font-family="monospace" letter-spacing="1">FRONTEND (HTML / JS)</text>
+
+<rect x="620" y="50" width="208" height="44" rx="7" fill="#1a1e2b" stroke="#222739" stroke-width="1"/>
+<text x="724" y="68" font-size="11" fill="#4f8ef7" text-anchor="middle" font-weight="600">Canvas Pipeline</text>
+<text x="724" y="83" font-size="9.5" fill="#7c849e" text-anchor="middle">Input · Mask draw · Output · Compare</text>
+
+<rect x="620" y="104" width="96" height="56" rx="7" fill="#1a1e2b" stroke="#222739" stroke-width="1"/>
+<text x="668" y="120" font-size="10.5" fill="#8b5cf6" text-anchor="middle" font-weight="600">Mask Tools</text>
+<text x="668" y="134" font-size="9" fill="#7c849e" text-anchor="middle">Central / Random</text>
+<text x="668" y="147" font-size="9" fill="#7c849e" text-anchor="middle">Free draw (touch)</text>
+
+<rect x="726" y="104" width="102" height="56" rx="7" fill="#1a1e2b" stroke="#222739" stroke-width="1"/>
+<text x="777" y="120" font-size="10.5" fill="#34d399" text-anchor="middle" font-weight="600">Live Metrics</text>
+<text x="777" y="134" font-size="9" fill="#7c849e" text-anchor="middle">MSE · PSNR · Perc</text>
+<text x="777" y="147" font-size="9" fill="#7c849e" text-anchor="middle">Compare slider</text>
+
+<rect x="620" y="170" width="208" height="30" rx="7" fill="#1a1e2b" stroke="#222739" stroke-width="1"/>
+<text x="724" y="189" font-size="9.5" fill="#7c849e" text-anchor="middle">Offline fallback · Upload · Save PNG · Benchmark table</text>
+
+<!-- ── Data flow arrows ── -->
+<!-- Training weights → Backend -->
+<line x1="266" y1="190" x2="283" y2="190" stroke="#4f8ef7" stroke-width="1.5" marker-end="url(#arr-blue)" stroke-dasharray="5,3"/>
+<text x="275" y="184" font-size="8" fill="#4f8ef7" text-anchor="middle">weights</text>
+
+<!-- Backend ↔ Frontend -->
+<line x1="585" y1="120" x2="602" y2="120" stroke="#34d399" stroke-width="1.5" marker-end="url(#arr-green)"/>
+<text x="593" y="114" font-size="8" fill="#34d399" text-anchor="middle">JSON</text>
+<line x1="602" y1="132" x2="585" y2="132" stroke="#f87171" stroke-width="1.5" marker-end="url(#arr)"/>
+<text x="593" y="146" font-size="8" fill="#f87171" text-anchor="middle">b64 img</text>
+
+<!-- ── Pipeline flow bottom ── -->
+<rect x="16" y="244" width="250" height="44" rx="7" fill="#1a1e2b" stroke="rgba(251,191,36,.2)" stroke-width="1"/>
+<text x="141" y="262" font-size="10" fill="#fbbf24" text-anchor="middle" font-weight="600">Training Pipeline</text>
+<text x="141" y="279" font-size="9" fill="#7c849e" text-anchor="middle">CIFAR-10 → Mask → Train → Checkpoint → Export</text>
+
+<!-- ── Inference flow ── -->
+<rect x="285" y="370" width="559" height="130" rx="10" fill="#13161f" stroke="#1e2536" stroke-width="1.5"/>
+<text x="301" y="393" font-size="10" fill="#455070" font-family="monospace" letter-spacing="1">INFERENCE PIPELINE</text>
+
+<!-- Steps -->
+<rect x="301" y="402" width="90" height="82" rx="7" fill="#1a1e2b" stroke="#222739"/>
+<text x="346" y="418" font-size="10" fill="#4f8ef7" text-anchor="middle" font-weight="600">① Input</text>
+<text x="346" y="433" font-size="9" fill="#7c849e" text-anchor="middle">Upload / Sample</text>
+<text x="346" y="446" font-size="9" fill="#7c849e" text-anchor="middle">Resize → 64×64</text>
+<text x="346" y="459" font-size="9" fill="#7c849e" text-anchor="middle">Normalize [-1,1]</text>
+<text x="346" y="474" font-size="9" fill="#7c849e" text-anchor="middle">b64 → tensor</text>
+
+<line x1="391" y1="443" x2="405" y2="443" stroke="#455070" stroke-width="1.2" marker-end="url(#arr)"/>
+
+<rect x="405" y="402" width="90" height="82" rx="7" fill="#1a1e2b" stroke="#222739"/>
+<text x="450" y="418" font-size="10" fill="#f87171" text-anchor="middle" font-weight="600">② Mask</text>
+<text x="450" y="433" font-size="9" fill="#7c849e" text-anchor="middle">Central circle</text>
+<text x="450" y="446" font-size="9" fill="#7c849e" text-anchor="middle">Random spots</text>
+<text x="450" y="459" font-size="9" fill="#7c849e" text-anchor="middle">Free draw</text>
+<text x="450" y="474" font-size="9" fill="#7c849e" text-anchor="middle">→ 0/1 binary</text>
+
+<line x1="495" y1="443" x2="509" y2="443" stroke="#455070" stroke-width="1.2" marker-end="url(#arr)"/>
+
+<rect x="509" y="402" width="90" height="82" rx="7" fill="#1a1e2b" stroke="#222739"/>
+<text x="554" y="418" font-size="10" fill="#8b5cf6" text-anchor="middle" font-weight="600">③ Model</text>
+<text x="554" y="433" font-size="9" fill="#4f8ef7" text-anchor="middle">VAE decode</text>
+<text x="554" y="446" font-size="9" fill="#8b5cf6" text-anchor="middle">DDPM reverse</text>
+<text x="554" y="459" font-size="9" fill="#34d399" text-anchor="middle">ODE Euler</text>
+<text x="554" y="474" font-size="9" fill="#7c849e" text-anchor="middle">mask · blend</text>
+
+<line x1="599" y1="443" x2="613" y2="443" stroke="#455070" stroke-width="1.2" marker-end="url(#arr)"/>
+
+<rect x="613" y="402" width="90" height="82" rx="7" fill="#1a1e2b" stroke="#222739"/>
+<text x="658" y="418" font-size="10" fill="#34d399" text-anchor="middle" font-weight="600">④ Output</text>
+<text x="658" y="433" font-size="9" fill="#7c849e" text-anchor="middle">tensor → [0,1]</text>
+<text x="658" y="446" font-size="9" fill="#7c849e" text-anchor="middle">→ PNG b64</text>
+<text x="658" y="459" font-size="9" fill="#7c849e" text-anchor="middle">MSE / PSNR</text>
+<text x="658" y="474" font-size="9" fill="#7c849e" text-anchor="middle">→ Frontend</text>
+
+<line x1="703" y1="443" x2="717" y2="443" stroke="#455070" stroke-width="1.2" marker-end="url(#arr)"/>
+
+<rect x="717" y="402" width="108" height="82" rx="7" fill="#1a1e2b" stroke="rgba(52,211,153,.3)"/>
+<text x="771" y="418" font-size="10" fill="#34d399" text-anchor="middle" font-weight="600">⑤ Display</text>
+<text x="771" y="433" font-size="9" fill="#7c849e" text-anchor="middle">Canvas render</text>
+<text x="771" y="446" font-size="9" fill="#7c849e" text-anchor="middle">Compare slider</text>
+<text x="771" y="459" font-size="9" fill="#7c849e" text-anchor="middle">Metrics cards</text>
+<text x="771" y="474" font-size="9" fill="#7c849e" text-anchor="middle">Save PNG</text>
+
+<!-- Version watermark -->
+<text x="830" y="512" font-size="9" fill="#1e2536" text-anchor="end" font-family="monospace">GenAI Inpainting v1.0 · May 2026</text>
+</svg>
+</body>
+</html>

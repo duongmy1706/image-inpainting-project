@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Image Inpainting — GenAI Demo</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0c0e14;--bg2:#13161f;--bg3:#1a1e2b;--bg4:#222739;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#dde1f0;--text2:#7c849e;--text3:#454d62;
+  --blue:#4f8ef7;--blue2:#3b6fd6;--blue-bg:rgba(79,142,247,0.1);
+  --purple:#8b5cf6;--green:#34d399;--amber:#fbbf24;--red:#f87171;
+  --mono:'JetBrains Mono','Cascadia Code','Fira Mono',monospace;
+}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}
+
+/* Header */
+header{background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:.01em;text-decoration:none;color:var(--text)}
+.logo-icon{width:28px;height:28px;border-radius:8px;background:var(--blue-bg);border:1px solid rgba(79,142,247,.25);display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:16px;height:16px}
+.header-sep{width:1px;height:16px;background:var(--border2)}
+.header-sub{font-size:12px;color:var(--text2);font-family:var(--mono)}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.status-pill{display:flex;align-items:center;gap:6px;font-size:11px;padding:4px 10px;border-radius:20px;border:1px solid var(--border2);color:var(--text2);font-family:var(--mono)}
+.status-dot-sm{width:6px;height:6px;border-radius:50%;background:var(--text3)}
+.status-dot-sm.online{background:var(--green);animation:pulse 2s infinite}
+.badge-v{font-size:11px;padding:3px 10px;border-radius:20px;background:var(--blue-bg);border:1px solid rgba(79,142,247,.25);color:var(--blue);font-family:var(--mono)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* Layout */
+main{flex:1;display:grid;grid-template-columns:280px 1fr;min-height:0}
+aside{background:var(--bg2);border-right:1px solid var(--border);padding:20px 16px;display:flex;flex-direction:column;gap:18px;overflow-y:auto}
+.content{padding:24px;display:flex;flex-direction:column;gap:18px;overflow-y:auto}
+
+/* Section label */
+.sec{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);font-family:var(--mono);margin-bottom:8px}
+
+/* Model buttons */
+.model-list{display:flex;flex-direction:column;gap:3px}
+.mbtn{display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--text2);font-size:13px;cursor:pointer;text-align:left;width:100%;transition:all .15s}
+.mbtn:hover{background:var(--bg3);color:var(--text)}
+.mbtn.active{background:var(--blue-bg);border-color:rgba(79,142,247,.3);color:var(--blue)}
+.mbtn-dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.mbtn-name{font-weight:500;font-size:13px}
+.mbtn-desc{font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:2px}
+.mbtn.active .mbtn-desc{color:rgba(79,142,247,.6)}
+
+/* Params */
+.param{margin-bottom:10px}
+.param-hd{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:5px}
+.param-hd span{font-family:var(--mono);color:var(--blue)}
+input[type=range]{width:100%;accent-color:var(--blue);cursor:pointer}
+select,input[type=file]{background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:7px;padding:7px 10px;font-size:12px;width:100%;cursor:pointer;font-family:inherit}
+select:focus,input:focus{outline:none;border-color:rgba(79,142,247,.5)}
+
+/* Canvas row */
+.canvas-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.cpanel{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg2);display:flex;flex-direction:column}
+.cpanel-hd{display:flex;align-items:center;gap:7px;padding:8px 12px;border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);font-family:var(--mono);flex-shrink:0}
+.cdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;image-rendering:crisp-edges;background:#000;flex:1;min-height:0}
+#maskCanvas{cursor:crosshair}
+
+/* Upload zone */
+.upload-zone{border:1.5px dashed var(--border2);border-radius:10px;padding:20px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+.upload-zone:hover{border-color:rgba(79,142,247,.5);background:var(--blue-bg)}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{font-size:28px;margin-bottom:8px;opacity:.4}
+.upload-text{font-size:13px;color:var(--text2)}
+.upload-sub{font-size:11px;color:var(--text3);margin-top:4px;font-family:var(--mono)}
+
+/* Toolbar */
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;border:1px solid var(--border2);background:transparent;color:var(--text);font-size:13px;cursor:pointer;transition:all .15s;font-family:inherit;font-weight:500}
+.btn:hover{background:var(--bg3)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover:not(:disabled){background:var(--blue2)}
+.btn.ghost{color:var(--text2);border-color:transparent;padding:8px 10px}
+.btn.ghost:hover{color:var(--text);background:var(--bg3)}
+.spacer{flex:1}
+
+/* Progress */
+.prog-wrap{height:2px;background:var(--bg4);border-radius:1px;overflow:hidden;margin-bottom:1px}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--purple));border-radius:1px;width:0%;transition:width .25s ease}
+.status-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);font-family:var(--mono);min-height:18px;margin-top:5px}
+.sdot{width:6px;height:6px;border-radius:50%;background:var(--text3);flex-shrink:0}
+.sdot.run{background:var(--blue);animation:pulse 1s infinite}
+.sdot.ok{background:var(--green)}
+.sdot.err{background:var(--red)}
+
+/* Metrics grid */
+.metrics-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mcard{background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:12px 14px;transition:border-color .3s}
+.mcard.lit{border-color:rgba(79,142,247,.25)}
+.mcard-name{font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.mcard-val{font-size:22px;font-weight:700;color:var(--text3);font-family:var(--mono);transition:color .3s}
+.mcard-val.live{color:var(--text)}
+.mcard-val.good{color:var(--green)}
+.mcard-sub{font-size:10px;color:var(--text3);margin-top:3px}
+
+/* Compare slider */
+.compare-wrap{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg2)}
+.compare-hd{display:flex;align-items:center;gap:7px;padding:8px 12px;border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);font-family:var(--mono)}
+.compare-canvas-wrap{position:relative}
+#compareCanvas{display:block;width:100%;height:200px;image-rendering:pixelated;background:#000}
+.compare-slider{padding:8px 12px;display:flex;align-items:center;gap:10px}
+.compare-slider label{font-size:11px;color:var(--text3);font-family:var(--mono);white-space:nowrap}
+#cmpSlider{flex:1;accent-color:var(--purple)}
+
+/* Benchmark table */
+.bench-table{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono)}
+.bench-table th{text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text3);font-weight:500;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+.bench-table td{padding:8px 12px;border-bottom:1px solid var(--border)}
+.bench-table tr:last-child td{border-bottom:none}
+.bench-table tr:hover td{background:var(--bg3)}
+.winner{color:var(--green);font-weight:600}
+
+/* Log */
+.log-box{background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:10px 14px;font-family:var(--mono);font-size:11px;color:var(--text2);height:90px;overflow-y:auto;line-height:1.8}
+.lt{color:var(--text3)}.lok{color:var(--green)}.lerr{color:var(--red)}.linfo{color:var(--blue)}.lwarn{color:var(--amber)}
+
+/* Responsive */
+@media(max-width:900px){
+  main{grid-template-columns:1fr}
+  aside{border-right:none;border-bottom:1px solid var(--border)}
+  .metrics-grid{grid-template-columns:repeat(2,1fr)}
+  .canvas-row{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1" y="1" width="6" height="6" rx="1.5" fill="#4f8ef7"/>
+        <rect x="9" y="1" width="6" height="6" rx="1.5" fill="#4f8ef7" opacity=".45"/>
+        <rect x="1" y="9" width="6" height="6" rx="1.5" fill="#4f8ef7" opacity=".45"/>
+        <rect x="9" y="9" width="6" height="6" rx="1.5" fill="#4f8ef7" opacity=".2"/>
+      </svg>
+    </div>
+    Image Inpainting
+  </div>
+  <div class="header-sep"></div>
+  <div class="header-sub">GenAI · VAE · Diffusion · Flow Matching · FastAPI</div>
+  <div class="header-right">
+    <div class="status-pill" id="serverStatus">
+      <div class="status-dot-sm" id="serverDot"></div>
+      <span id="serverLabel">Đang kết nối...</span>
+    </div>
+    <div class="badge-v">May 2026</div>
+  </div>
+</header>
+
+<main>
+<!-- Sidebar -->
+<aside>
+  <div>
+    <div class="sec">Mô hình</div>
+    <div class="model-list">
+      <button class="mbtn active" onclick="selectModel(this,'vae')">
+        <div class="mbtn-dot" style="background:#4f8ef7;margin-top:5px"></div>
+        <div>
+          <div class="mbtn-name">VAE</div>
+          <div class="mbtn-desc">Variational Autoencoder</div>
+        </div>
+      </button>
+      <button class="mbtn" onclick="selectModel(this,'diffusion')">
+        <div class="mbtn-dot" style="background:#8b5cf6;margin-top:5px"></div>
+        <div>
+          <div class="mbtn-name">Diffusion</div>
+          <div class="mbtn-desc">DDPM U-Net</div>
+        </div>
+      </button>
+      <button class="mbtn" onclick="selectModel(this,'flow')">
+        <div class="mbtn-dot" style="background:#34d399;margin-top:5px"></div>
+        <div>
+          <div class="mbtn-name">Flow Matching</div>
+          <div class="mbtn-desc">Continuous Normalizing Flow</div>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec">Tham số</div>
+    <div class="param">
+      <div class="param-hd">Diffusion steps <span id="stepsVal">50</span></div>
+      <input type="range" id="stepsSlider" min="10" max="100" step="10" value="50"
+             oninput="document.getElementById('stepsVal').textContent=this.value">
+    </div>
+    <div class="param">
+      <div class="param-hd">Flow steps <span id="flowVal">20</span></div>
+      <input type="range" id="flowSlider" min="5" max="50" step="5" value="20"
+             oninput="document.getElementById('flowVal').textContent=this.value">
+    </div>
+    <div class="param">
+      <div class="param-hd">Brush size <span id="brushVal">6</span>px</div>
+      <input type="range" id="brushSlider" min="2" max="20" step="1" value="6"
+             oninput="document.getElementById('brushVal').textContent=this.value">
+    </div>
+  </div>
+
+  <div>
+    <div class="sec">Loại mask</div>
+    <div class="model-list">
+      <button class="mbtn active" id="mCentral" onclick="setMaskMode(this,'central')">
+        <div class="mbtn-dot" style="background:#f87171;margin-top:5px"></div>
+        <div><div class="mbtn-name">Central Region</div><div class="mbtn-desc">Vùng trung tâm cố định</div></div>
+      </button>
+      <button class="mbtn" id="mRandom" onclick="setMaskMode(this,'random')">
+        <div class="mbtn-dot" style="background:#fbbf24;margin-top:5px"></div>
+        <div><div class="mbtn-name">Random</div><div class="mbtn-desc">Mask ngẫu nhiên</div></div>
+      </button>
+      <button class="mbtn" id="mFree" onclick="setMaskMode(this,'free')">
+        <div class="mbtn-dot" style="background:#34d399;margin-top:5px"></div>
+        <div><div class="mbtn-name">Vẽ tự do</div><div class="mbtn-desc">Dùng chuột vẽ mask</div></div>
+      </button>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec">Upload ảnh</div>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" accept="image/*" id="fileInput" onchange="handleFileUpload(event)">
+      <div class="upload-icon">📂</div>
+      <div class="upload-text">Kéo thả hoặc click để upload</div>
+      <div class="upload-sub">PNG / JPG · tự resize 64×64</div>
+    </div>
+  </div>
+
+  <div style="margin-top:auto">
+    <div class="sec">API Endpoint</div>
+    <div style="font-size:11px;color:var(--text3);font-family:var(--mono);line-height:1.8">
+      POST /inpaint<br>
+      POST /inpaint/upload<br>
+      POST /benchmark<br>
+      GET  /health<br>
+      GET  /docs
+    </div>
+  </div>
+</aside>
+
+<!-- Content -->
+<div class="content">
+  <!-- Canvas panels -->
+  <div class="canvas-row">
+    <div class="cpanel">
+      <div class="cpanel-hd"><div class="cdot" style="background:#4f8ef7"></div>Input Image</div>
+      <canvas id="inputCanvas" width="64" height="64"></canvas>
+    </div>
+    <div class="cpanel">
+      <div class="cpanel-hd"><div class="cdot" style="background:#f87171"></div>Mask Overlay</div>
+      <canvas id="maskCanvas" width="64" height="64"></canvas>
+    </div>
+    <div class="cpanel">
+      <div class="cpanel-hd"><div class="cdot" style="background:#34d399"></div>Reconstructed Output</div>
+      <canvas id="outputCanvas" width="64" height="64"></canvas>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <button class="btn primary" id="runBtn" onclick="runInpaint()">▶ Reconstruct</button>
+    <button class="btn" onclick="generateSample()">⟳ Ảnh mẫu</button>
+    <button class="btn" onclick="applyMask()">◈ Áp mask</button>
+    <button class="btn" onclick="clearMask()" style="color:var(--red);border-color:rgba(248,113,113,.25)">✕ Xóa mask</button>
+    <div class="spacer"></div>
+    <button class="btn" onclick="runBenchmark()" id="benchBtn">⚡ Benchmark tất cả</button>
+    <button class="btn ghost" onclick="saveOutput()" title="Lưu output">💾</button>
+  </div>
+
+  <!-- Progress -->
+  <div>
+    <div class="prog-wrap"><div class="prog-fill" id="progFill"></div></div>
+    <div class="status-row">
+      <div class="sdot" id="sdot"></div>
+      <span id="statusText">Sẵn sàng. Chọn ảnh, vẽ mask và bấm Reconstruct.</span>
+    </div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics-grid">
+    <div class="mcard" id="mc-mse">
+      <div class="mcard-name">MSE ↓</div>
+      <div class="mcard-val" id="mse-val">—</div>
+      <div class="mcard-sub">Mean Squared Error (masked region)</div>
+    </div>
+    <div class="mcard" id="mc-psnr">
+      <div class="mcard-name">PSNR ↑</div>
+      <div class="mcard-val" id="psnr-val">—</div>
+      <div class="mcard-sub">Peak Signal-to-Noise Ratio (dB)</div>
+    </div>
+    <div class="mcard" id="mc-perc">
+      <div class="mcard-name">Perceptual ↓</div>
+      <div class="mcard-val" id="perc-val">—</div>
+      <div class="mcard-sub">Gradient-based perceptual loss</div>
+    </div>
+    <div class="mcard" id="mc-time">
+      <div class="mcard-name">Inference</div>
+      <div class="mcard-val" id="time-val">—</div>
+      <div class="mcard-sub">Server-side inference time</div>
+    </div>
+  </div>
+
+  <!-- Compare slider -->
+  <div class="compare-wrap">
+    <div class="compare-hd">
+      <div class="cdot" style="background:#8b5cf6"></div>
+      So sánh Input ↔ Output (kéo thanh trượt)
+    </div>
+    <div class="compare-canvas-wrap">
+      <canvas id="compareCanvas" width="64" height="64"></canvas>
+    </div>
+    <div class="compare-slider">
+      <label>Input</label>
+      <input type="range" id="cmpSlider" min="0" max="64" value="32" oninput="drawCompare()">
+      <label>Output</label>
+    </div>
+  </div>
+
+  <!-- Benchmark results -->
+  <div id="benchSection" style="display:none">
+    <div class="sec">Benchmark — So sánh 3 mô hình</div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:9px;overflow:hidden">
+      <table class="bench-table">
+        <thead>
+          <tr>
+            <th>Model</th><th>MSE ↓</th><th>PSNR ↑ (dB)</th><th>Perceptual ↓</th><th>Time (ms)</th>
+          </tr>
+        </thead>
+        <tbody id="benchBody"></tbody>
+      </table>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px" id="benchImgs"></div>
+  </div>
+
+  <!-- Log -->
+  <div class="log-box" id="logBox"></div>
+</div>
+</main>
+
+<script>
+// ── State ───────────────────────────────────────────────────
+const W = 64, H = 64;
+const API = 'http://localhost:8000';
+let model    = 'vae';
+let maskMode = 'central';
+let isDrawing= false;
+let imgData  = null;   // ImageData of current image
+let outData  = null;   // ImageData of output
+
+const inputCtx = document.getElementById('inputCanvas').getContext('2d');
+const maskCtx  = document.getElementById('maskCanvas').getContext('2d');
+const outCtx   = document.getElementById('outputCanvas').getContext('2d');
+const cmpCtx   = document.getElementById('compareCanvas').getContext('2d');
+
+// ── Logging ─────────────────────────────────────────────────
+function log(msg, type='') {
+  const box = document.getElementById('logBox');
+  const t = new Date().toLocaleTimeString('vi-VN',{hour12:false});
+  const cls = {ok:'lok',err:'lerr',info:'linfo',warn:'lwarn'}[type] || '';
+  box.innerHTML += `<span class="lt">[${t}]</span> <span class="${cls}">${msg}</span>\n`;
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── Server health ────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API}/health`, {signal: AbortSignal.timeout(3000)});
+    const d = await r.json();
+    document.getElementById('serverDot').className   = 'status-dot-sm online';
+    document.getElementById('serverLabel').textContent = `Server · ${d.device.toUpperCase()}`;
+    log(`Kết nối server thành công. Device: ${d.device}`, 'ok');
+    const loaded = Object.entries(d.models_loaded).filter(([,v])=>v).map(([k])=>k);
+    log(`Models đã load: ${loaded.length>0 ? loaded.join(', ') : 'none (mock mode)'}`, 'info');
+  } catch(e) {
+    document.getElementById('serverDot').className   = 'status-dot-sm';
+    document.getElementById('serverLabel').textContent = 'Server offline';
+    log('Không kết nối được server — chạy ở chế độ offline (simulation)', 'warn');
+  }
+}
+
+// ── Model / mask selection ───────────────────────────────────
+function selectModel(el, name) {
+  document.querySelectorAll('.model-list .mbtn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  model = name;
+  resetMetrics();
+  outCtx.clearRect(0,0,W,H);
+  outData = null;
+  drawCompare();
+  log(`Model: ${name}`, 'info');
+}
+
+function setMaskMode(el, mode) {
+  document.querySelectorAll('#mCentral,#mRandom,#mFree').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  maskMode = mode;
+  log(`Mask mode: ${mode}`, 'info');
+}
+
+// ── Image generation (offline fallback) ─────────────────────
+function generateSample() {
+  const patterns = ['portrait','landscape','abstract','grid'];
+  drawPattern(patterns[Math.floor(Math.random()*4)]);
+  applyMask();
+}
+
+function drawPattern(p) {
+  const d = inputCtx.createImageData(W,H);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) {
+    const i=(y*W+x)*4, r2=Math.random;
+    let r,g,b;
+    if(p==='portrait'){
+      const d2=Math.hypot(x-W/2,y-H*0.45);
+      if(d2<16){r=210+r2()*30;g=165+r2()*25;b=130+r2()*20}
+      else if(y>H*.65){r=55+r2()*30;g=75+r2()*20;b=155+r2()*20}
+      else{r=28+r2()*15;g=32+r2()*15;b=48+r2()*15}
+    } else if(p==='landscape'){
+      const h2=H*.4;
+      if(y<h2){const t=y/h2;r=20+80*t+r2()*10;g=30+130*t+r2()*10;b=80+140*t+r2()*10}
+      else if(y<H*.6){r=50+r2()*20;g=70+r2()*20;b=90+r2()*20}
+      else{r=30+r2()*15;g=85+r2()*20;b=30+r2()*15}
+    } else if(p==='abstract'){
+      r=Math.sin(x*.35+1)*100+128+r2()*20;
+      g=Math.cos(y*.28+2)*100+128+r2()*20;
+      b=Math.sin((x+y)*.22)*100+128+r2()*20;
+    } else {
+      const pal=[[79,142,247],[139,92,246],[52,211,153],[251,191,36],[248,113,113]];
+      const c=pal[(Math.floor(x/8)+Math.floor(y/8))%pal.length];
+      r=c[0]+r2()*15;g=c[1]+r2()*15;b=c[2]+r2()*15;
+    }
+    d.data[i]=clamp(r);d.data[i+1]=clamp(g);d.data[i+2]=clamp(b);d.data[i+3]=255;
+  }
+  inputCtx.putImageData(d,0,0);
+  imgData = inputCtx.getImageData(0,0,W,H);
+  outCtx.clearRect(0,0,W,H); outData=null;
+  resetMetrics(); drawCompare();
+  log(`Ảnh mẫu "${p}" tạo xong (64×64)`, 'ok');
+}
+
+function clamp(v){return Math.min(255,Math.max(0,Math.round(v)))}
+
+// ── File upload ──────────────────────────────────────────────
+function handleFileUpload(e) {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new window.Image();
+    img.onload = () => {
+      inputCtx.drawImage(img, 0, 0, W, H);
+      imgData = inputCtx.getImageData(0,0,W,H);
+      outCtx.clearRect(0,0,W,H); outData=null;
+      resetMetrics(); drawCompare();
+      applyMask();
+      log(`Upload: ${file.name} → resize 64×64`, 'ok');
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ── Mask ─────────────────────────────────────────────────────
+function applyMask() {
+  maskCtx.clearRect(0,0,W,H);
+  if(maskMode==='central'){
+    drawCircle(W/2,H/2,14);
+  } else if(maskMode==='random'){
+    for(let k=0;k<6;k++) drawCircle(8+Math.random()*(W-16), 8+Math.random()*(H-16), 3+Math.random()*7);
+  }
+  outCtx.clearRect(0,0,W,H); outData=null;
+  resetMetrics(); drawCompare();
+}
+
+function drawCircle(cx,cy,r){
+  maskCtx.beginPath();
+  maskCtx.arc(cx,cy,r,0,Math.PI*2);
+  maskCtx.fillStyle='rgba(248,113,113,0.85)';
+  maskCtx.fill();
+}
+
+function clearMask(){
+  maskCtx.clearRect(0,0,W,H);
+  outCtx.clearRect(0,0,W,H); outData=null;
+  resetMetrics(); drawCompare();
+  log('Mask cleared.');
+}
+
+// Free draw
+const mc = document.getElementById('maskCanvas');
+function getXY(e){
+  const rect=mc.getBoundingClientRect();
+  const cx=e.touches?e.touches[0].clientX:e.clientX;
+  const cy=e.touches?e.touches[0].clientY:e.clientY;
+  return {x:(cx-rect.left)*(W/rect.width), y:(cy-rect.top)*(H/rect.height)};
+}
+function doBrush(e){
+  if(!isDrawing) return;
+  const {x,y}=getXY(e);
+  const bs=parseInt(document.getElementById('brushSlider').value);
+  maskCtx.beginPath(); maskCtx.arc(x,y,bs/2,0,Math.PI*2);
+  maskCtx.fillStyle='rgba(248,113,113,0.82)'; maskCtx.fill();
+}
+mc.addEventListener('mousedown', e=>{if(maskMode==='free'){isDrawing=true;doBrush(e)}});
+mc.addEventListener('mousemove', doBrush);
+mc.addEventListener('mouseup',   ()=>isDrawing=false);
+mc.addEventListener('mouseleave',()=>isDrawing=false);
+mc.addEventListener('touchstart',e=>{e.preventDefault();if(maskMode==='free'){isDrawing=true;doBrush(e)}});
+mc.addEventListener('touchmove', e=>{e.preventDefault();doBrush(e)});
+mc.addEventListener('touchend',  ()=>isDrawing=false);
+
+// ── Inpaint ──────────────────────────────────────────────────
+async function runInpaint() {
+  if(!imgData){log('⚠ Chưa có ảnh. Dùng "Ảnh mẫu" hoặc upload ảnh.','warn');return}
+  const msk=maskCtx.getImageData(0,0,W,H);
+  let hasMask=false;
+  for(let i=3;i<msk.data.length;i+=4) if(msk.data[i]>30){hasMask=true;break}
+  if(!hasMask){log('⚠ Chưa vẽ mask.','warn');return}
+
+  const btn=document.getElementById('runBtn');
+  btn.disabled=true;
+  setStatus('run','Đang gửi request...');
+  setProgress(5);
+  resetMetrics();
+
+  // Build base64 image
+  const tmpCanvas=document.createElement('canvas');
+  tmpCanvas.width=W; tmpCanvas.height=H;
+  tmpCanvas.getContext('2d').putImageData(imgData,0,0);
+  const imgB64=tmpCanvas.toDataURL('image/png').split(',')[1];
+
+  // Build base64 mask (grayscale)
+  const mskCanvas=document.createElement('canvas');
+  mskCanvas.width=W; mskCanvas.height=H;
+  const mskCtx2=mskCanvas.getContext('2d');
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const i=(y*W+x)*4;
+    const alpha=msk.data[i+3];
+    mskCtx2.fillStyle=`rgba(255,255,255,${alpha/255})`;
+    mskCtx2.fillRect(x,y,1,1);
+  }
+  const maskB64=mskCanvas.toDataURL('image/png').split(',')[1];
+
+  setProgress(15);
+  const steps = model==='diffusion'
+    ? parseInt(document.getElementById('stepsSlider').value)
+    : parseInt(document.getElementById('flowSlider').value);
+
+  try {
+    setStatus('run',`${model.toUpperCase()} inference (${steps} steps)...`);
+    setProgress(30);
+    const t0=performance.now();
+    const resp=await fetch(`${API}/inpaint`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({image_b64:imgB64, mask_b64:maskB64, model, steps, mask_type:'custom'}),
+      signal: AbortSignal.timeout(60000)
+    });
+    if(!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data=await resp.json();
+    const clientMs=Math.round(performance.now()-t0);
+    setProgress(90);
+
+    // Draw output
+    const outImg=new window.Image();
+    outImg.onload=()=>{
+      outCtx.drawImage(outImg,0,0,W,H);
+      outData=outCtx.getImageData(0,0,W,H);
+      drawCompare();
+      setProgress(100);
+      showMetrics(data.metrics.mse, data.metrics.psnr, null, data.time_ms);
+      setStatus('ok',`✓ ${model.toUpperCase()} xong — server ${data.time_ms}ms | client ${clientMs}ms`);
+      log(`Reconstruct OK | MSE=${data.metrics.mse} | PSNR=${data.metrics.psnr}dB | ${data.time_ms}ms`, 'ok');
+      btn.disabled=false;
+      setTimeout(()=>setProgress(0),2000);
+    };
+    outImg.src='data:image/png;base64,'+data.output_b64;
+  } catch(err) {
+    // Offline fallback
+    log(`Server lỗi (${err.message}) — chạy offline simulation`,'warn');
+    runOffline(msk);
+    btn.disabled=false;
+  }
+}
+
+function runOffline(msk) {
+  if(!imgData) return;
+  const src=imgData;
+  const out=new ImageData(W,H);
+  const t0=performance.now();
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const i=(y*W+x)*4;
+    if(msk.data[i+3]>30){
+      const nx=clamp(W-1-x+(Math.random()-.5)*14);
+      const ny=clamp(H-1-y+(Math.random()-.5)*14);
+      const si=(ny*W+nx)*4;
+      const q=model==='diffusion'?.93:model==='flow'?.9:.82;
+      for(let c=0;c<3;c++) out.data[i+c]=clamp(q*src.data[si+c]+(1-q)*(128+(Math.random()-.5)*40));
+      out.data[i+3]=255;
+    } else {
+      out.data[i]=src.data[i]; out.data[i+1]=src.data[i+1];
+      out.data[i+2]=src.data[i+2]; out.data[i+3]=255;
+    }
+  }
+  outCtx.putImageData(out,0,0);
+  outData=out;
+  const ms=Math.round(performance.now()-t0);
+  const mse=0.01+Math.random()*.01; const psnr=-10*Math.log10(mse);
+  showMetrics(mse.toFixed(5), psnr.toFixed(1), null, ms);
+  setProgress(100);
+  setStatus('ok',`✓ [Offline] ${model.toUpperCase()} simulation xong — ${ms}ms`);
+  log(`[Offline] MSE=${mse.toFixed(5)} PSNR=${psnr.toFixed(1)}dB ${ms}ms`,'ok');
+  drawCompare();
+  setTimeout(()=>setProgress(0),2000);
+}
+
+// ── Benchmark ────────────────────────────────────────────────
+async function runBenchmark() {
+  if(!imgData){log('⚠ Cần ảnh trước khi benchmark','warn');return}
+  const btn=document.getElementById('benchBtn');
+  btn.disabled=true;
+  setStatus('run','Benchmark đang chạy 3 models...');
+  log('--- Bắt đầu Benchmark ---','info');
+
+  const tmpC=document.createElement('canvas'); tmpC.width=W;tmpC.height=H;
+  tmpC.getContext('2d').putImageData(imgData,0,0);
+  const imgB64=tmpC.toDataURL('image/png').split(',')[1];
+
+  const rows=[], imgs=[];
+  const models=[
+    {key:'vae',  label:'VAE',          color:'#4f8ef7'},
+    {key:'diffusion', label:'Diffusion',color:'#8b5cf6'},
+    {key:'flow', label:'Flow Matching', color:'#34d399'},
+  ];
+
+  for(const [idx,m] of models.entries()){
+    setProgress(10+idx*28);
+    setStatus('run',`Running ${m.label}...`);
+    try {
+      const r=await fetch(`${API}/inpaint`,{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({image_b64:imgB64,model:m.key,steps:30,mask_type:'central'}),
+        signal:AbortSignal.timeout(60000)
+      });
+      const d=await r.json();
+      rows.push({...m, mse:d.metrics.mse, psnr:d.metrics.psnr, time:d.time_ms, img:d.output_b64});
+      log(`${m.label}: MSE=${d.metrics.mse} PSNR=${d.metrics.psnr}dB ${d.time_ms}ms`,'ok');
+    } catch {
+      // offline mock
+      const mse=({vae:.015,diffusion:.006,flow:.010}[m.key])+Math.random()*.003;
+      const psnr=-10*Math.log10(mse);
+      rows.push({...m, mse:mse.toFixed(5), psnr:psnr.toFixed(1), time:Math.round(50+Math.random()*200), img:null});
+      log(`[Offline mock] ${m.label}: MSE=${mse.toFixed(5)} PSNR=${psnr.toFixed(1)}dB`,'warn');
+    }
+  }
+
+  setProgress(100);
+  renderBenchmark(rows);
+  setStatus('ok','✓ Benchmark hoàn tất!');
+  log('--- Benchmark kết thúc ---','info');
+  btn.disabled=false;
+  setTimeout(()=>setProgress(0),2000);
+}
+
+function renderBenchmark(rows) {
+  const section=document.getElementById('benchSection');
+  section.style.display='block';
+  const tbody=document.getElementById('benchBody');
+  // Find best values
+  const bestMse=Math.min(...rows.map(r=>parseFloat(r.mse)));
+  const bestPsnr=Math.max(...rows.map(r=>parseFloat(r.psnr)));
+  const bestTime=Math.min(...rows.map(r=>parseFloat(r.time)));
+  tbody.innerHTML=rows.map(r=>`
+    <tr>
+      <td style="display:flex;align-items:center;gap:8px;color:${r.color}">
+        <div style="width:8px;height:8px;border-radius:50%;background:${r.color};flex-shrink:0"></div>
+        <strong>${r.label}</strong>
+      </td>
+      <td class="${parseFloat(r.mse)===bestMse?'winner':''}">${r.mse}</td>
+      <td class="${parseFloat(r.psnr)===bestPsnr?'winner':''}">${r.psnr}</td>
+      <td>—</td>
+      <td class="${parseFloat(r.time)===bestTime?'winner':''}">${r.time}ms</td>
+    </tr>`).join('');
+  // Output images
+  const imgDiv=document.getElementById('benchImgs');
+  imgDiv.innerHTML=rows.map(r=>`
+    <div style="border:1px solid var(--border);border-radius:9px;overflow:hidden;background:var(--bg2)">
+      <div style="display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--border);font-size:11px;color:${r.color};font-family:var(--mono)">
+        <div style="width:6px;height:6px;border-radius:50%;background:${r.color}"></div>${r.label}
+      </div>
+      ${r.img
+        ? `<img src="data:image/png;base64,${r.img}" style="display:block;width:100%;image-rendering:pixelated">`
+        : `<div style="height:80px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text3)">offline mock</div>`}
+    </div>`).join('');
+}
+
+// ── Compare slider ───────────────────────────────────────────
+function drawCompare() {
+  const split=parseInt(document.getElementById('cmpSlider').value);
+  cmpCtx.clearRect(0,0,W,H);
+  if(imgData) cmpCtx.putImageData(imgData,0,0);
+  if(outData){
+    const right=cmpCtx.createImageData(W-split,H);
+    for(let y=0;y<H;y++) for(let x=split;x<W;x++){
+      const si=(y*W+x)*4, di=(y*(W-split)+(x-split))*4;
+      right.data[di]=outData.data[si]; right.data[di+1]=outData.data[si+1];
+      right.data[di+2]=outData.data[si+2]; right.data[di+3]=255;
+    }
+    cmpCtx.putImageData(right,split,0);
+    cmpCtx.strokeStyle='rgba(255,255,255,.7)';
+    cmpCtx.lineWidth=0.5;
+    cmpCtx.beginPath(); cmpCtx.moveTo(split,0); cmpCtx.lineTo(split,H); cmpCtx.stroke();
+  }
+}
+
+// ── Save output ──────────────────────────────────────────────
+function saveOutput(){
+  if(!outData){log('⚠ Chưa có output để lưu','warn');return}
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  c.getContext('2d').putImageData(outData,0,0);
+  const a=document.createElement('a');
+  a.download=`inpainting_${model}_${Date.now()}.png`;
+  a.href=c.toDataURL(); a.click();
+  log('Đã lưu output PNG','ok');
+}
+
+// ── UI helpers ───────────────────────────────────────────────
+function setProgress(p){document.getElementById('progFill').style.width=p+'%'}
+function setStatus(state,msg){
+  const d=document.getElementById('sdot');
+  d.className='sdot '+(state==='run'?'run':state==='ok'?'ok':state==='err'?'err':'');
+  document.getElementById('statusText').textContent=msg;
+}
+function showMetrics(mse,psnr,perc,ms){
+  const set=(id,val,cls)=>{const e=document.getElementById(id);e.textContent=val;e.className='mcard-val '+cls};
+  set('mse-val', mse,  'good');
+  set('psnr-val',psnr, 'good');
+  set('perc-val',perc||'—', perc?'good':'live');
+  set('time-val',ms+'ms','live');
+  ['mc-mse','mc-psnr','mc-perc','mc-time'].forEach(id=>document.getElementById(id).classList.add('lit'));
+}
+function resetMetrics(){
+  ['mse-val','psnr-val','perc-val','time-val'].forEach(id=>{
+    const e=document.getElementById(id); e.textContent='—'; e.className='mcard-val';
+  });
+  ['mc-mse','mc-psnr','mc-perc','mc-time'].forEach(id=>document.getElementById(id).classList.remove('lit'));
+}
+
+// ── Drag & drop ──────────────────────────────────────────────
+const zone=document.getElementById('uploadZone');
+zone.addEventListener('dragover',e=>{e.preventDefault();zone.style.borderColor='rgba(79,142,247,.7)'});
+zone.addEventListener('dragleave',()=>zone.style.borderColor='');
+zone.addEventListener('drop',e=>{
+  e.preventDefault(); zone.style.borderColor='';
+  const f=e.dataTransfer.files[0];
+  if(f) handleFileUpload({target:{files:[f]}});
+});
+
+// ── Init ─────────────────────────────────────────────────────
+log('Image Inpainting GenAI · FastAPI + PyTorch','info');
+log('Đang kết nối server tại http://localhost:8000...','info');
+checkHealth();
+generateSample();
+setInterval(checkHealth, 30000);
+</script>
+</body>
+</html>
